@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Wellness Camp Dashboard - Monitor profiles, compute BMI, and track diet guidelines.">
+    <title>Wellness Camp Dashboard</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="dashboard-body">
+    <div class="app-layout">    
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <span class="logo-icon" style="font-size: 2.2rem; margin-bottom: 0;">🌱</span>
+                <h2>Wellness Camp</h2>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <a href="#" onclick="showScreen('overview-screen')" id="nav-overview-screen" class="menu-item active">
+                    <span class="menu-icon">📊</span> Overview
+                </a>
+                <a href="#" onclick="showScreen('nutrition-screen')" id="nav-nutrition-screen" class="menu-item">
+                    <span class="menu-icon">🍏</span> Nutrition
+                </a>
+                <a href="#" onclick="showScreen('reports-screen')" id="nav-reports-screen" class="menu-item">
+                    <span class="menu-icon">⚖️</span> Health Reports
+                </a>
+                <a href="#" onclick="showScreen('recommendations-screen')" id="nav-recommendations-screen" class="menu-item">
+                    <span class="menu-icon">📝</span> Recommendations
+                </a>
+                <a href="#" onclick="showScreen('feedback-screen')" id="nav-feedback-screen" class="menu-item">
+                    <span class="menu-icon">💬</span> Feedback
+                </a>
+                <a href="#" onclick="showScreen('profiles-screen')" id="nav-profiles-screen" class="menu-item">
+                    <span class="menu-icon">👤</span> Profile
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div style="font-size: 0.85rem; margin-bottom: 10px; font-weight: 500; opacity: 0.8;">
+                    Logged in: <strong>{{ session.get('user', 'User') }}</strong>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle Theme" style="margin-right:0;">
+                        <span id="theme-toggle-icon">🌙</span>
+                    </button>
+                    <a href="{{ url_for('logout') }}" class="logout-btn" style="text-align: center; flex-grow: 1; margin-left: 10px;">Logout</a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Alert Messages Container -->
+            <div id="global-alert-container"></div>
+
+            <!-- SECTION 1: OVERVIEW -->
+            <section id="overview-screen" class="screen-panel active">
+                <div class="screen-header">
+                    <h2>Overview Dashboard</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Live status and classification metrics for the current wellness camp.</p>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: var(--primary);">👥</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Total Profiles</span>
+                            <h3 id="stat-total-profiles">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: #00b894;">⚖️</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Average BMI</span>
+                            <h3 id="stat-avg-bmi">0.0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: var(--normal);">💚</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Normal Weight</span>
+                            <h3 id="stat-normal-count">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: var(--underweight);">💙</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Underweight</span>
+                            <h3 id="stat-underweight-count">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: var(--overweight);">💛</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Overweight</span>
+                            <h3 id="stat-overweight-count">0</h3>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-icon" style="color: var(--obese);">❤️</span>
+                        <div class="stat-details">
+                            <span class="stat-label">Obese</span>
+                            <h3 id="stat-obese-count">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Display Card -->
+                <div class="dashboard-card" style="margin-top: 30px;">
+                    <h3>BMI Classification Chart</h3>
+                    <p class="subtitle">Distribution of camp participants by health band</p>
+                    <div class="chart-container" style="position: relative; height:280px; width:100%; max-width:400px; margin: 0 auto;">
+                        <canvas id="bmiChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: NUTRITION -->
+            <section id="nutrition-screen" class="screen-panel">
+                <div class="screen-header">
+                    <h2>Nutrition Page</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Custom food items categorized by health classification.</p>
+                </div>
+
+                <div class="dashboard-card" style="margin-bottom:30px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                        <h3>Dietary Food Plans</h3>
+                        <div>
+                            <label for="nutrition-band-selector" style="font-size:0.85rem; font-weight:600; margin-right:10px;">Select Category:</label>
+                            <select id="nutrition-band-selector" onchange="loadNutrition(this.value)" style="padding:8px 15px; border-radius:8px; border:1.5px solid #e2e8f0; outline:none; font-weight:600;">
+                                <option value="Normal">Normal</option>
+                                <option value="Underweight">Underweight</option>
+                                <option value="Overweight">Overweight</option>
+                                <option value="Obese">Obese</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="nutrition-content-area">
+                    <!-- Loaded dynamically via AJAX -->
+                    <div class="results-placeholder">
+                        <p>Loading nutrition recommendations...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: HEALTH REPORTS (BMI CALCULATOR) -->
+            <section id="reports-screen" class="screen-panel">
+                <div class="screen-header">
+                    <h2>Health Reports</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Compute BMI reports. Calculations are logged to a text file in a background thread.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Left: Form -->
+                    <div class="dashboard-card">
+                        <h3>BMI Calculator</h3>
+                        <p class="subtitle" style="margin-bottom: 20px;">Use standard weight/height ratios</p>
+                        
+                        <!-- Pre-fill selection dropdown -->
+                        <div class="form-group">
+                            <label for="bmi-prefill">Pre-fill From Profile</label>
+                            <select id="bmi-prefill" onchange="prefillBmiForm()" style="width:100%; padding:12px; border-radius:10px; border:1.5px solid #e2e8f0; background:rgba(255,255,255,0.7); outline:none; transition:all 0.3s;">
+                                <option value="">-- Choose Profile (Optional) --</option>
+                            </select>
+                        </div>
+
+                        <form id="bmi-calculator-form" onsubmit="calculateBmi(event)">
+                            <div class="form-group">
+                                <label for="bmi-name">Participant Name</label>
+                                <input type="text" id="bmi-name" placeholder="Enter name for background log file" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="bmi-height">Height (cm)</label>
+                                <input type="number" id="bmi-height" step="any" required min="30" max="300" placeholder="175">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="bmi-weight">Weight (kg)</label>
+                                <input type="number" id="bmi-weight" step="any" required min="5" max="500" placeholder="70">
+                            </div>
+
+                            <button type="submit" class="primary" id="bmi-calc-btn">Calculate BMI</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Dynamic Result Card -->
+                    <div class="dashboard-card" id="bmi-results-card">
+                        <h3>Calculation Result</h3>
+                        
+                        <div class="results-placeholder" id="bmi-placeholder">
+                            <div class="logo-icon" style="font-size: 3.5rem; color: #cbd5e0;" aria-hidden="true">📊</div>
+                            <p>Enter data on the left to see your Body Mass Index (BMI) and health category analysis.</p>
+                        </div>
+
+                        <div id="bmi-actual-results" style="display:none;">
+                            <div class="bmi-score-wrapper">
+                                <div class="bmi-circle" id="result-bmi-circle">
+                                    <span class="bmi-value" id="result-bmi-value">22.4</span>
+                                    <span class="bmi-label">BMI Score</span>
+                                </div>
+                                <div class="bmi-badge" id="result-bmi-badge">Normal</div>
+                            </div>
+
+                            <!-- Colored Gauge Bar -->
+                            <div class="gauge-container">
+                                <div class="gauge-track">
+                                    <div class="gauge-pin" id="result-gauge-pin" style="left: 50%;"></div>
+                                </div>
+                                <div class="gauge-labels">
+                                    <span style="color: var(--underweight);">Underweight</span>
+                                    <span style="color: var(--normal);">Normal</span>
+                                    <span style="color: var(--overweight);">Overweight</span>
+                                    <span style="color: var(--obese);">Obese</span>
+                                </div>
+                            </div>
+
+                            <div class="recommendation-box" id="result-suggestion-box">
+                                <h4 id="result-suggestion-title">💚 Health Suggestion</h4>
+                                <p id="result-suggestion-text"></p>
+                            </div>
+
+                            <div style="margin-top:20px; display:flex; gap:15px; justify-content:center;">
+                                <button type="button" class="secondary" style="width:auto; padding:10px 20px;" onclick="goToNutritionScreenFromResults()">View Foods</button>
+                                <button type="button" class="primary" style="width:auto; padding:10px 20px;" onclick="goToRecsScreenFromResults()">View Tips</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: RECOMMENDATIONS -->
+            <section id="recommendations-screen" class="screen-panel">
+                <div class="screen-header">
+                    <h2>Health Recommendations</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Personalized lifestyle and workout tips depending on health classification.</p>
+                </div>
+
+                <div class="dashboard-card" style="margin-bottom:30px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                        <h3>Lifestyle & Physical Activity Tips</h3>
+                        <div>
+                            <label for="recs-band-selector" style="font-size:0.85rem; font-weight:600; margin-right:10px;">Select Category:</label>
+                            <select id="recs-band-selector" onchange="loadRecommendations(this.value)" style="padding:8px 15px; border-radius:8px; border:1.5px solid #e2e8f0; outline:none; font-weight:600;">
+                                <option value="Normal">Normal</option>
+                                <option value="Underweight">Underweight</option>
+                                <option value="Overweight">Overweight</option>
+                                <option value="Obese">Obese</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="recs-content-area">
+                    <!-- Loaded dynamically via AJAX -->
+                    <div class="results-placeholder">
+                        <p>Loading health recommendations...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5: FEEDBACK -->
+            <section id="feedback-screen" class="screen-panel">
+                <div class="screen-header">
+                    <h2>Camp Feedback</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Leave reviews and read ratings from other campers.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Left: Form -->
+                    <div class="dashboard-card">
+                        <h3>Submit Review</h3>
+                        <p class="subtitle" style="margin-bottom: 20px;">Tell us about your experience</p>
+                        
+                        <form id="feedback-form" onsubmit="submitFeedback(event)">
+                            <div class="form-group">
+                                <label for="feed-name">Your Name</label>
+                                <input type="text" id="feed-name" required placeholder="e.g. John Doe">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="feed-email">Your Email</label>
+                                <input type="email" id="feed-email" required placeholder="john@example.com">
+                            </div>
+
+                            <div class="form-group">
+                                <label>Rating</label>
+                                <div class="rating-stars" id="star-widget">
+                                    <span class="star" onclick="setFeedbackRating(1)" data-val="1">★</span>
+                                    <span class="star" onclick="setFeedbackRating(2)" data-val="2">★</span>
+                                    <span class="star" onclick="setFeedbackRating(3)" data-val="3">★</span>
+                                    <span class="star" onclick="setFeedbackRating(4)" data-val="4">★</span>
+                                    <span class="star" onclick="setFeedbackRating(5)" data-val="5">★</span>
+                                </div>
+                                <input type="hidden" id="feed-rating" value="5" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="feed-comments">Comments</label>
+                                <textarea id="feed-comments" required rows="4" placeholder="Share your experience at the Wellness Camp..." style="width:100%; border-radius:10px; padding:12px 16px; border:1.5px solid #e2e8f0; background:rgba(255,255,255,0.7); outline:none; font-size:0.95rem; resize:vertical; font-family:inherit; transition:all 0.3s;"></textarea>
+                            </div>
+
+                            <button type="submit" class="primary" id="feedback-submit-btn">Submit Feedback</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Feedback List Table -->
+                    <div class="dashboard-card" style="padding:25px; overflow-x:auto;">
+                        <h3>Camp Feedback Entries</h3>
+                        <p class="subtitle" style="margin-bottom: 20px;">List of reviews retrieved from SQLite database</p>
+                        
+                        <table class="data-table" id="feedback-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>User Details</th>
+                                    <th>Rating</th>
+                                    <th>Comment</th>
+                                </tr>
+                            </thead>
+                            <tbody id="feedback-table-body">
+                                <tr>
+                                    <td colspan="4" style="text-align:center; color:var(--text-light);">Loading feedback log...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 6: PROFILE -->
+            <section id="profiles-screen" class="screen-panel">
+                <div class="screen-header">
+                    <h2>Profile Manager</h2>
+                    <p class="subtitle" style="margin-bottom:0;">Register, view, and update camp participants.</p>
+                </div>
+
+                <div class="dashboard-grid">
+                    <!-- Left: Form Card -->
+                    <div class="dashboard-card">
+                        <h3 id="profile-form-title">Register Participant</h3>
+                        <p class="subtitle" style="margin-bottom: 20px;">Save credentials to database</p>
+                        
+                        <form id="profile-form" onsubmit="saveProfile(event)">
+                            <input type="hidden" id="profile-id" name="id">
+                            
+                            <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr; gap:15px;">
+                                <div class="form-group">
+                                    <label for="prof-name">Full Name</label>
+                                    <input type="text" id="prof-name" required placeholder="John Doe">
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-age">Age</label>
+                                    <input type="number" id="prof-age" required min="1" max="120" placeholder="25">
+                                </div>
+                            </div>
+
+                            <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:15px;">
+                                <div class="form-group">
+                                    <label for="prof-gender">Gender</label>
+                                    <select id="prof-gender" required style="width:100%; padding:12px; border-radius:10px; border:1.5px solid #e2e8f0; background:rgba(255,255,255,0.7); outline:none; transition:all 0.3s;">
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-height">Height (cm)</label>
+                                    <input type="number" id="prof-height" step="any" required min="30" max="300" placeholder="175">
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-weight">Weight (kg)</label>
+                                    <input type="number" id="prof-weight" step="any" required min="5" max="500" placeholder="70">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="prof-mobile">Mobile Number</label>
+                                <input type="tel" id="prof-mobile" required placeholder="e.g. 9876543210">
+                            </div>
+
+                            <div class="form-row" style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:15px;">
+                                <div class="form-group">
+                                    <label for="prof-email">Email Address</label>
+                                    <input type="email" id="prof-email" required placeholder="john@example.com">
+                                </div>
+                                <div class="form-group">
+                                    <label for="prof-camp">Camp ID</label>
+                                    <input type="text" id="prof-camp" required placeholder="CAMP-101">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="primary" id="profile-save-btn">Save Profile</button>
+                            <button type="button" class="secondary" id="profile-cancel-btn" style="display:none; margin-top:10px;" onclick="resetProfileForm()">Cancel Edit</button>
+                        </form>
+                    </div>
+
+                    <!-- Right: Table Card -->
+                    <div class="dashboard-card" style="padding: 25px; overflow-x: auto;">
+                        <h3>Active Profiles</h3>
+                        <p class="subtitle" style="margin-bottom: 20px;">List of saved profiles in SQLite database</p>
+                        
+                        <table class="data-table" id="profiles-table">
+                            <thead>
+                                <tr>
+                                    <th>Camp ID & Name</th>
+                                    <th>Details</th>
+                                    <th>Stats</th>
+                                    <th>Contact</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="profiles-table-body">
+                                <tr>
+                                    <td colspan="5" style="text-align: center; color: var(--text-light);">Loading profiles...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Front-End JS Logic -->
+    <script>
+        let profiles = [];
+        let feedbackRating = 5;
+        let activeBmiResult = null;
+        let bmiChartInstance = null;
+
+        // Initialize elements
+        document.addEventListener('DOMContentLoaded', () => {
+            // Apply Dark/Light theme on startup
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            applyTheme(savedTheme);
+
+            const themeToggle = document.getElementById('theme-toggle');
+            themeToggle.addEventListener('click', () => {
+                const isDark = document.body.classList.contains('dark-mode');
+                const targetTheme = isDark ? 'light' : 'dark';
+                applyTheme(targetTheme);
+                localStorage.setItem('theme', targetTheme);
+            });
+
+            // Initial loads
+            fetchProfiles();
+            fetchFeedback();
+            loadNutrition('Normal');
+            loadRecommendations('Normal');
+
+            // Default star widget styling
+            setFeedbackRating(5);
+        });
+
+        // Theme management
+        function applyTheme(theme) {
+            const themeToggleIcon = document.getElementById('theme-toggle-icon');
+            if (theme === 'dark') {
+                document.body.classList.add('dark-mode');
+                themeToggleIcon.textContent = '☀️';
+            } else {
+                document.body.classList.remove('dark-mode');
+                themeToggleIcon.textContent = '🌙';
+            }
+        }
+
+        // Screen routing (Single Page Application display toggles)
+        function showScreen(screenId) {
+            // Hide all panels
+            const panels = document.querySelectorAll('.screen-panel');
+            panels.forEach(p => p.classList.remove('active'));
+
+            // Show selected panel
+            const targetPanel = document.getElementById(screenId);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+            }
+
+            // Update navigation active states
+            const menuItems = document.querySelectorAll('.menu-item');
+            menuItems.forEach(item => item.classList.remove('active'));
+
+            const activeMenuItem = document.getElementById('nav-' + screenId);
+            if (activeMenuItem) {
+                activeMenuItem.classList.add('active');
+            }
+        }
+
+        // Display alerts
+        function showBanner(type, message) {
+            const container = document.getElementById('global-alert-container');
+            const alertClass = type === 'success' ? 'alert alert-info' : 'alert';
+            const alertHtml = `
+                <div class="${alertClass}" role="alert" style="margin-bottom:20px; animation: fadeInUp 0.4s ease-out;">
+                    <strong>${type === 'success' ? 'Success' : 'Error'}:</strong> ${message}
+                </div>
+            `;
+            container.innerHTML = alertHtml;
+            
+            // Clear alert banner after 5 seconds
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 5000);
+        }
+
+        // FETCH PROFILES (GET /profiles)
+        function fetchProfiles() {
+            fetch('/profiles')
+                .then(res => {
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return;
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (!data) return;
+                    profiles = data;
+                    renderProfilesTable();
+                    updatePrefillDropdown();
+                    updateDashboardStats();
+                })
+                .catch(err => console.error("Error fetching profiles:", err));
+        }
+
+        // Update statistics cards and render Chart.js
+        function updateDashboardStats() {
+            const total = profiles.length;
+            document.getElementById('stat-total-profiles').textContent = total;
+
+            let sumBmi = 0;
+            let countBmi = 0;
+            let underweightCount = 0;
+            let normalCount = 0;
+            let overweightCount = 0;
+            let obeseCount = 0;
+
+            profiles.forEach(p => {
+                if (p.height && p.weight) {
+                    const heightM = p.height / 100.0;
+                    const bmi = p.weight / (heightM * heightM);
+                    sumBmi += bmi;
+                    countBmi++;
+
+                    if (bmi < 18.5) underweightCount++;
+                    else if (bmi < 24.9) normalCount++;
+                    else if (bmi < 29.9) overweightCount++;
+                    else obeseCount++;
+                }
+            });
+
+            const avgBmi = countBmi > 0 ? (sumBmi / countBmi).toFixed(1) : "0.0";
+            document.getElementById('stat-avg-bmi').textContent = avgBmi;
+            document.getElementById('stat-normal-count').textContent = normalCount;
+            document.getElementById('stat-underweight-count').textContent = underweightCount;
+            document.getElementById('stat-overweight-count').textContent = overweightCount;
+            document.getElementById('stat-obese-count').textContent = obeseCount;
+
+            // Render Chart.js
+            renderBmiChart(underweightCount, normalCount, overweightCount, obeseCount);
+        }
+
+        // Render Chart.js
+        function renderBmiChart(uw, n, ow, ob) {
+            const ctx = document.getElementById('bmiChart').getContext('2d');
+            
+            if (bmiChartInstance) {
+                bmiChartInstance.destroy();
+            }
+
+            const isDark = document.body.classList.contains('dark-mode');
+            const labelColor = isDark ? '#f7fafc' : '#2d3748';
+
+            bmiChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Underweight', 'Normal', 'Overweight', 'Obese'],
+                    datasets: [{
+                        data: [uw, n, ow, ob],
+                        backgroundColor: ['#54a0ff', '#1dd1a1', '#ff9f43', '#ee5253'],
+                        borderWidth: isDark ? 2 : 1,
+                        borderColor: isDark ? '#1a202c' : '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: labelColor,
+                                font: {
+                                    family: 'Poppins',
+                                    weight: 600,
+                                    size: 11
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Populate Table rows
+        function renderProfilesTable() {
+            const tbody = document.getElementById('profiles-table-body');
+            if (profiles.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-light);">No active profiles in system database.</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            profiles.forEach(p => {
+                const bmi = p.height && p.weight ? (p.weight / ((p.height/100.0) * (p.height/100.0))).toFixed(1) : 'N/A';
+                html += `
+                    <tr>
+                        <td>
+                            <div style="font-weight:700; color:var(--primary); font-size:0.85rem;">${escapeHtml(p.camp_id)}</div>
+                            <div style="font-weight:600; font-family:'Poppins';">${escapeHtml(p.name)}</div>
+                        </td>
+                        <td>
+                            <div>Age: ${p.age}</div>
+                            <div style="font-size:0.8rem; color:var(--text-light);">${p.gender}</div>
+                        </td>
+                        <td>
+                            <div>H: ${p.height} cm</div>
+                            <div>W: ${p.weight} kg</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#00b894;">BMI: ${bmi}</div>
+                        </td>
+                        <td>
+                            <div style="font-size:0.85rem;">📞 ${escapeHtml(p.mobile)}</div>
+                            <div style="font-size:0.75rem; color:var(--text-light);">${escapeHtml(p.email)}</div>
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="secondary" style="padding:6px 12px; font-size:0.75rem; width:auto; border-radius:6px; margin:0;" onclick="editProfile(${p.id})">Edit</button>
+                                <button type="button" class="primary" style="padding:6px 12px; font-size:0.75rem; width:auto; border-radius:6px; background:#ee5253; box-shadow:none; margin:0;" onclick="deleteProfile(${p.id})">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // Fill pre-select drop lists
+        function updatePrefillDropdown() {
+            const select = document.getElementById('bmi-prefill');
+            select.innerHTML = '<option value="">-- Choose Profile (Optional) --</option>';
+            profiles.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = `${p.name} (${p.camp_id})`;
+                select.appendChild(opt);
+            });
+        }
+
+        // Prefill height & weight & name on calc
+        function prefillBmiForm() {
+            const select = document.getElementById('bmi-prefill');
+            const val = select.value;
+            if (!val) {
+                document.getElementById('bmi-name').value = '';
+                document.getElementById('bmi-height').value = '';
+                document.getElementById('bmi-weight').value = '';
+                return;
+            }
+
+            const p = profiles.find(profile => profile.id == val);
+            if (p) {
+                document.getElementById('bmi-name').value = p.name;
+                document.getElementById('bmi-height').value = p.height;
+                document.getElementById('bmi-weight').value = p.weight;
+            }
+        }
+
+        // SAVE PROFILE (POST /profiles or PUT /profiles/<id>)
+        function saveProfile(event) {
+            event.preventDefault();
+            const idVal = document.getElementById('profile-id').value;
+            const profileData = {
+                name: document.getElementById('prof-name').value,
+                age: parseInt(document.getElementById('prof-age').value),
+                gender: document.getElementById('prof-gender').value,
+                height: parseFloat(document.getElementById('prof-height').value),
+                weight: parseFloat(document.getElementById('prof-weight').value),
+                mobile: document.getElementById('prof-mobile').value,
+                email: document.getElementById('prof-email').value,
+                camp_id: document.getElementById('prof-camp').value
+            };
+
+            const url = idVal ? `/profiles/${idVal}` : '/profiles';
+            const method = idVal ? 'PUT' : 'POST';
+
+            fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(profileData)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showBanner('success', data.message);
+                    resetProfileForm();
+                    fetchProfiles();
+                } else {
+                    showBanner('error', data.error);
+                }
+            })
+            .catch(err => {
+                console.error("Error saving profile:", err);
+                showBanner('error', "Database error occurred.");
+            });
+        }
+
+        // Edit button triggers form update
+        function editProfile(id) {
+            const p = profiles.find(profile => profile.id == id);
+            if (!p) return;
+
+            document.getElementById('profile-id').value = p.id;
+            document.getElementById('prof-name').value = p.name;
+            document.getElementById('prof-age').value = p.age;
+            document.getElementById('prof-gender').value = p.gender;
+            document.getElementById('prof-height').value = p.height;
+            document.getElementById('prof-weight').value = p.weight;
+            document.getElementById('prof-mobile').value = p.mobile;
+            document.getElementById('prof-email').value = p.email;
+            document.getElementById('prof-camp').value = p.camp_id;
+
+            document.getElementById('profile-form-title').textContent = "Edit Participant Data";
+            document.getElementById('profile-save-btn').textContent = "Update Profile";
+            document.getElementById('profile-cancel-btn').style.display = "block";
+            
+            // Scroll to form card
+            document.getElementById('profile-form').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Reset Profile Editor form
+        function resetProfileForm() {
+            document.getElementById('profile-id').value = '';
+            document.getElementById('profile-form').reset();
+            document.getElementById('profile-form-title').textContent = "Register Participant";
+            document.getElementById('profile-save-btn').textContent = "Save Profile";
+            document.getElementById('profile-cancel-btn').style.display = "none";
+        }
+
+        // DELETE PROFILE (DELETE /profiles/<id>)
+        function deleteProfile(id) {
+            if (!confirm("Are you sure you want to delete this camp participant profile?")) return;
+
+            fetch(`/profiles/${id}`, { method: 'DELETE' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        showBanner('success', data.message);
+                        fetchProfiles();
+                    } else {
+                        showBanner('error', data.error);
+                    }
+                })
+                .catch(err => console.error("Error deleting profile:", err));
+        }
+
+        // BMI CALCULATOR (POST /calculate-bmi)
+        function calculateBmi(event) {
+            event.preventDefault();
+            const weight = parseFloat(document.getElementById('bmi-weight').value);
+            const height = parseFloat(document.getElementById('bmi-height').value);
+            const name = document.getElementById('bmi-name').value;
+
+            fetch('/calculate-bmi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ height, weight, name })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    activeBmiResult = data;
+                    renderBmiResults(data);
+                    fetchProfiles();
+                } else {
+                    showBanner('error', data.error);
+                }
+            })
+            .catch(err => {
+                console.error("Error calculating BMI:", err);
+                showBanner('error', "Calculation failed. Check inputs.");
+            });
+        }
+
+        // Render BMI result values and adjust scale markers
+        function renderBmiResults(data) {
+            document.getElementById('bmi-placeholder').style.display = 'none';
+            document.getElementById('bmi-actual-results').style.display = 'block';
+
+            document.getElementById('result-bmi-value').textContent = data.bmi;
+            const badge = document.getElementById('result-bmi-badge');
+            badge.textContent = data.band;
+
+            badge.className = 'bmi-badge';
+            const circle = document.getElementById('result-bmi-circle');
+            circle.className = 'bmi-circle';
+
+            const bandLower = data.band.toLowerCase();
+            badge.classList.add(bandLower);
+            circle.classList.add(bandLower);
+
+            let pct = 0;
+            const bmi = data.bmi;
+            if (bmi < 18.5) {
+                pct = ((bmi - 10) / (18.5 - 10) * 25);
+            } else if (bmi < 25) {
+                pct = 25 + ((bmi - 18.5) / (25 - 18.5) * 25);
+            } else if (bmi < 30) {
+                pct = 50 + ((bmi - 25) / (30 - 25) * 25);
+            } else {
+                pct = 75 + ((bmi - 30) / (45 - 30) * 25);
+            }
+            
+            if (pct < 3) pct = 3;
+            if (pct > 97) pct = 97;
+
+            document.getElementById('result-gauge-pin').style.left = pct + '%';
+
+            const title = document.getElementById('result-suggestion-title');
+            const text = document.getElementById('result-suggestion-text');
+
+            if (data.band === 'Underweight') {
+                title.innerHTML = '🔹 Underweight Recommendation';
+            } else if (data.band === 'Normal') {
+                title.innerHTML = '💚 Healthy BMI Recommendation';
+            } else if (data.band === 'Overweight') {
+                title.innerHTML = '🔸 Overweight Recommendation';
+            } else {
+                title.innerHTML = '🔺 Obesity Recommendation';
+            }
+            text.textContent = data.message;
+        }
+
+        // Screen routing triggers from results
+        function goToNutritionScreenFromResults() {
+            if (!activeBmiResult) return;
+            document.getElementById('nutrition-band-selector').value = activeBmiResult.band;
+            loadNutrition(activeBmiResult.band);
+            showScreen('nutrition-screen');
+        }
+
+        function goToRecsScreenFromResults() {
+            if (!activeBmiResult) return;
+            document.getElementById('recs-band-selector').value = activeBmiResult.band;
+            loadRecommendations(activeBmiResult.band);
+            showScreen('recommendations-screen');
+        }
+
+        // NUTRITION LOAD (GET /diet?band=...)
+        function loadNutrition(band) {
+            const container = document.getElementById('nutrition-content-area');
+            container.innerHTML = `<div class="results-placeholder"><p>Fetching recommended diet items...</p></div>`;
+            
+            fetch(`/diet?band=${band}`)
+                .then(res => res.json())
+                .then(data => {
+                    renderNutritionPage(data);
+                })
+                .catch(err => {
+                    console.error("Error loading nutrition plan:", err);
+                    container.innerHTML = `<div class="alert">Failed to retrieve diet database.</div>`;
+                });
+        }
+
+        function renderNutritionPage(data) {
+            const container = document.getElementById('nutrition-content-area');
+            const bandLower = data.status.toLowerCase();
+
+            if (data.status === 'Normal') {
+                let foodsHtml = '';
+                data.foods.forEach(f => {
+                    foodsHtml += `
+                        <div class="dashboard-card food-card normal" style="transition: all 0.3s ease; text-align:center; border-top: 4px solid var(--normal);">
+                            <div class="food-icon" style="font-size: 3rem; margin-bottom:15px;">${f.icon}</div>
+                            <h4 style="font-size:1.15rem; margin-bottom:10px;">${escapeHtml(f.name)}</h4>
+                            <p class="subtitle" style="font-size:0.85rem; margin-bottom:0; line-height:1.4;">${escapeHtml(f.desc)}</p>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = `
+                    <div style="animation: fadeInUp 0.6s ease-out;">
+                        <div class="alert alert-info" style="border-left: 5px solid var(--normal); border-radius:12px; margin-bottom:30px; text-align:center;">
+                            <strong>Congratulations! Your BMI is Normal.</strong> No special therapeutic diet required.
+                        </div>
+                        <h3 style="margin-bottom:20px; font-family:'Poppins';">Suggested Food Groups</h3>
+                        <div class="diet-cards-grid">
+                            ${foodsHtml}
+                        </div>
+                    </div>
+                `;
+            } else {
+                let cardsHtml = '';
+                data.foods.forEach(f => {
+                    cardsHtml += `
+                        <div class="dashboard-card food-card ${bandLower}" style="transition: all 0.3s ease; text-align:center; border-top: 4px solid var(--${bandLower});">
+                            <div class="food-icon" style="font-size: 3rem; margin-bottom:15px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));">${f.icon}</div>
+                            <h4 style="font-size:1.15rem; margin-bottom:10px;">${escapeHtml(f.name)}</h4>
+                            <p class="subtitle" style="font-size:0.85rem; margin-bottom:0; line-height:1.4;">${escapeHtml(f.desc)}</p>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = `
+                    <div style="animation: fadeInUp 0.6s ease-out;">
+                        <div class="alert alert-info" style="border-left: 5px solid var(--${bandLower}); border-radius:12px; margin-bottom:30px;">
+                            <strong>Personalized Nutrition Plan:</strong> Food recommendations for a healthy ${data.status} range.
+                        </div>
+                        <h3 style="margin-bottom:20px; font-family:'Poppins';">Diet food cards</h3>
+                        <div class="diet-cards-grid">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // RECOMMENDATIONS LOAD (GET /diet?band=...)
+        function loadRecommendations(band) {
+            const container = document.getElementById('recs-content-area');
+            container.innerHTML = `<div class="results-placeholder"><p>Fetching health recommendations...</p></div>`;
+            
+            fetch(`/diet?band=${band}`)
+                .then(res => res.json())
+                .then(data => {
+                    renderRecommendationsPage(data);
+                })
+                .catch(err => {
+                    console.error("Error loading recommendations:", err);
+                    container.innerHTML = `<div class="alert">Failed to retrieve suggestions database.</div>`;
+                });
+        }
+
+        function renderRecommendationsPage(data) {
+            const container = document.getElementById('recs-content-area');
+            const bandLower = data.status.toLowerCase();
+
+            let tipsHtml = '';
+            data.tips.forEach(tip => {
+                tipsHtml += `
+                    <li style="margin-bottom:15px; display:flex; align-items:start; gap:12px;">
+                        <span class="logo-icon" style="font-size:1.3rem; margin-bottom:0; color:var(--${bandLower}); filter:none;">✔</span>
+                        <div style="font-size:0.95rem; line-height:1.5; font-weight: 500;">${escapeHtml(tip)}</div>
+                    </li>
+                `;
+            });
+
+            container.innerHTML = `
+                <div class="dashboard-card" style="animation: fadeInUp 0.6s ease-out; border-top: 5px solid var(--${bandLower});">
+                    <div style="display:flex; align-items:center; gap:15px; margin-bottom:20px;">
+                        <span class="logo-icon" style="font-size: 2.2rem; margin-bottom:0; color:var(--${bandLower});">📝</span>
+                        <h3 style="margin-bottom:0;">Health Tips & Guidelines for ${data.status} Range</h3>
+                    </div>
+                    <p class="subtitle" style="margin-bottom:25px; text-align:left;">Recommended behavioral edits, workout rules, and healthy lifestyles:</p>
+                    <ul style="list-style:none; padding:0; text-align:left; max-width:800px;">
+                        ${tipsHtml}
+                    </ul>
+                </div>
+            `;
+        }
+
+        // STAR FEEDBACKS (GET /feedback)
+        function fetchFeedback() {
+            fetch('/feedback')
+                .then(res => res.json())
+                .then(data => {
+                    renderFeedbackTable(data);
+                })
+                .catch(err => console.error("Error loading feedback log:", err));
+        }
+
+        // Render previous reviews in list
+        function renderFeedbackTable(entries) {
+            const tbody = document.getElementById('feedback-table-body');
+            if (entries.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-light);">No feedback logs submitted yet.</td></tr>`;
+                return;
+            }
+
+            let html = '';
+            entries.forEach(e => {
+                let stars = '';
+                for (let i = 1; i <= 5; i++) {
+                    stars += i <= e.rating ? '<span style="color:#f1c40f;">★</span>' : '<span style="color:#cbd5e0;">★</span>';
+                }
+
+                html += `
+                    <tr>
+                        <td style="font-size:0.75rem; white-space:nowrap; color:var(--text-light);">${escapeHtml(e.date)}</td>
+                        <td>
+                            <div style="font-weight:600; font-family:'Poppins';">${escapeHtml(e.name)}</div>
+                            <div style="font-size:0.75rem; color:var(--text-light);">${escapeHtml(e.email)}</div>
+                        </td>
+                        <td style="font-size:1rem; letter-spacing:2px; white-space:nowrap;">${stars}</td>
+                        <td style="font-size:0.85rem; line-height:1.4; font-weight:500;">${escapeHtml(e.comments)}</td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // Rating stars selection controller
+        function setFeedbackRating(val) {
+            feedbackRating = val;
+            document.getElementById('feed-rating').value = val;
+
+            const stars = document.querySelectorAll('#star-widget .star');
+            stars.forEach(s => {
+                const starVal = parseInt(s.getAttribute('data-val'));
+                if (starVal <= val) {
+                    s.classList.add('selected');
+                } else {
+                    s.classList.remove('selected');
+                }
+            });
+        }
+
+        // POST /feedback form submit
+        function submitFeedback(event) {
+            event.preventDefault();
+            const feedData = {
+                name: document.getElementById('feed-name').value,
+                email: document.getElementById('feed-email').value,
+                rating: parseInt(document.getElementById('feed-rating').value),
+                comments: document.getElementById('feed-comments').value
+            };
+
+            fetch('/feedback', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(feedData)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showBanner('success', data.message);
+                    document.getElementById('feedback-form').reset();
+                    setFeedbackRating(5);
+                    fetchFeedback();
+                } else {
+                    showBanner('error', data.error);
+                }
+            })
+            .catch(err => {
+                console.error("Error submitting feedback:", err);
+                showBanner('error', "Feedback transmission failed.");
+            });
+        }
+
+        // Helper escape HTML strings prevent XSS
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, "&amp;")
+                      .replace(/</g, "&lt;")
+                      .replace(/>/g, "&gt;")
+                      .replace(/"/g, "&quot;")
+                      .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>

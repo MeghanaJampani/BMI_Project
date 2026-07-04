@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Welcome to Wellness Camp! Easily compute your Body Mass Index (BMI) and discover your personal Health-Band classification.">
+    <title>Wellness Camp - BMI & Health-Band Classifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="card" id="landing-card">
+        <div class="logo-icon" aria-hidden="true">🌱</div>
+        <h1>Wellness Camp</h1>
+        <p class="subtitle">Discover your health balance. Instantly calculate your Body Mass Index (BMI) and receive customized wellness band classification.</p>
+        
+        <div class="btn-group">
+            <a href="{{ url_for('signup') }}" class="btn primary" id="signup-cta">Create Account</a>
+            <a href="{{ url_for('login') }}" class="btn secondary" id="login-cta">Sign In</a>
+        </div>
+        
+        <div class="form-footer">
+            <span>Your journey to a healthier lifestyle starts here.</span>
+        </div>
+    </main>
+</body>
+</html>

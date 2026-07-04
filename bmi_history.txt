@@ -1,0 +1,4 @@
+Date: 2026-07-03 | Time: 23:39:22 | Name: meghana | BMI: 42.7 | Health Band: Obese
+Date: 2026-07-03 | Time: 23:46:11 | Name: meghana | BMI: 21.4 | Health Band: Normal
+Date: 2026-07-04 | Time: 10:29:19 | Name: meghana | BMI: 21.4 | Health Band: Normal
+Date: 2026-07-04 | Time: 10:29:25 | Name: meghana | BMI: 64.1 | Health Band: Obese
